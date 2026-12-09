@@ -755,7 +755,7 @@ def compute_chpi_opm_locs(
     return chpi_locs
 
 def fit_hpi_amplitudes(hpifile, hpifreq: float, *, reffile=None,
-                       bad_channel_policy='none', activation_window_s=2.0,
+                       bad_channel_policy='none', activation_window_s=8.0,
                        settings_json=None) -> dict:
     """
     Load an HPI recording and estimate per-coil dipole positions and GOFs.
