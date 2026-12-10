@@ -1,6 +1,9 @@
 [project]
 site_name = "OPM Utility Scripts"
 site_description = "Utilities for FieldLine OPM-MEG data processing."
+site_url = "https://natmegsweden.github.io/opm_utility_scripts/"
+repo_url = "https://github.com/natmegsweden/opm_utility_scripts"
+edit_uri = "edit/main/docs/"
 docs_dir = "docs"
 site_dir = "site"
 nav = [

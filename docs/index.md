@@ -123,6 +123,34 @@ zensical serve
 Navigation and theme settings live in `zensical.toml`; source pages are in
 `docs/`, and generated output is in the ignored `site/` directory.
 
+For the locked uv environment used by CI:
+
+```bash
+uv sync --locked --extra docs
+uv run --no-sync zensical build --clean --strict
+uv run --no-sync zensical serve
+```
+
+### Publishing
+
+The documentation is published to
+[GitHub Pages](https://natmegsweden.github.io/opm_utility_scripts/)
+by `.github/workflows/docs.yml`.
+
+1. In the repository's **Settings > Pages**, select **GitHub Actions** as the
+   build and deployment source. This is a one-time repository setup.
+2. Push documentation changes to `main`, or run the **Documentation** workflow
+   manually with `main` selected.
+3. Review the workflow's deployment URL after its strict build and deployment
+   succeed. Any configured `github-pages` environment approval must be granted
+   before deployment can complete.
+
+Pull requests targeting `main` run the same strict build but never deploy.
+Manual runs on other branches also build without publishing. The workflow uses
+Python 3.13 and dependencies from `uv.lock`; no personal access token, deploy
+key, or `gh-pages` branch is required. Only the deployment job receives Pages
+write and OIDC permissions.
+
 ## Dependencies
 
 | Group | Packages | Install extra |

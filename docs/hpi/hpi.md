@@ -215,7 +215,7 @@ baseline.
 opmutil hpi plot-hpi \
     --hpi-glob '/data/sub-01/**/HPI*raw.fif' \
     --pol-glob '/data/sub-01/**/digitisation*.json' \
-    --localization-grid fine --activation-window-s 2 \
+    --localization-grid fine --activation-window-s 8 \
     --bad-channel-policy auto --detailed
 ```
 
@@ -226,7 +226,7 @@ Use opm_utility_scripts to loop through your datafiles. Run the `fit_hpi` once f
 Python defaults differ from the shared `coregister`/`check` CLI defaults:
 `fit_hpi()` uses `localization_grid="medium"`, `optim="rigid"` (the
 `rigid_gof` alias), and a 8-second activation window. The shared CLI uses
-`fine`, `none`, and 2 seconds. The example explicitly selects the recommended
+`fine`, `none`, and 8 seconds. The example explicitly selects the
 CLI baseline. The lower-level `fit_hpi_amplitudes()` defaults to an **8-second**
 activation window and `bad_channel_policy="none"`; pass
 `activation_window_s=8.0` and `bad_channel_policy="auto"` to match the shared
@@ -335,7 +335,7 @@ from opm_utility_scripts.io import (
     get_file, get_files, get_input, get_boolean, write_bw_marker_file,
     load_datafile, load_hpifile, load_polhemus, select_best_hpi_file,
 )
-from opm_utility_scripts.channels.analog.mapping import generate_analog_channel_mapping 
+from opm_utility_scripts.channels.analog.mapping import generate_analog_channel_mapping
 from opm_utility_scripts.channels.analog.rename import rename_channels
 from opm_utility_scripts.channels.triggers import split_trigger_channel
 from opm_utility_scripts.hpi import (

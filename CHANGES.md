@@ -2,6 +2,7 @@
 
 ## Channels package and grouped CLI restructure
 
+- Default activation window for HPI amplitude fit is now 8.0 (previous 2.0) seconds
 - Move channel helpers into `channels/core.py`, trigger splitting into
   `channels/triggers.py`, and analog mapping/renaming plus the bundled JSON into
   `channels/analog/`. Public `opm_utility_scripts.channels` helper imports and
@@ -12,7 +13,7 @@
   supported.
 - This is a clean break: old analog/trigger module paths are removed without
   wrappers, and flat HPI commands fail with migration guidance, not aliases.
-  See the [migration table](README.md#clean-break-migration) for replacements.
+  See the [migration table](docs/index.md#command-groups-and-migration) for replacements.
 - Mapping generation returns the mapping without writing when `--output` is
   omitted. With `--output FILE`, it overwrites an existing selected
   JSON output, and never writes to the bundled package resource.
@@ -20,7 +21,7 @@
   overwrites its destination; analog renaming overwrites the input if
   `--newfile` is omitted and overwrites an explicit destination too. HPI FIF
   saving/overwriting remains controlled by `--save`/`--overwrite` (both off by
-  default). See [channel operations](README.md#channel-operations-and-overwrite-behavior).
+  default). See [channel operations](docs/channels.md#quick-start).
 
 ## Historical comparison: `minor-bug-fixes` compared with `main`
 
