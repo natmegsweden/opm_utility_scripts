@@ -17,8 +17,8 @@ pip install ".[vtk]"
 
 After installation the `opmutil` executable is available on `PATH`.
 
-For local development without installation, `run_hpi.py` continues to work
-as before (see [Legacy usage](#legacy-usage)).
+For local development without installation, use `run_hpi.py` with the same
+grouped arguments (see [Source-tree launcher](#source-tree-launcher)).
 
 ## Package layout
 
@@ -26,45 +26,85 @@ as before (see [Legacy usage](#legacy-usage)).
 opm_utility_scripts/
 ├── __init__.py                       Public API
 ├── cli.py                            opmutil console-script entry point
-├── channels.py                       Channel utility functions
+├── channels/
+│   ├── __init__.py                   Public channel helper exports
+│   ├── core.py                       Channel utility functions
+│   ├── triggers.py                   Split packed trigger channels
+│   └── analog/
+│       ├── __init__.py
+│       ├── mapping.py                Generate analog channel mapping
+│       ├── rename.py                 Rename analog channels in FIF files
+│       └── analog_channel_mapping.json  Bundled default mapping
 ├── viz.py                            Visualisation utilities
 ├── io.py                             File I/O and dialog helpers
-├── analog/
-│   ├── __init__.py
-│   ├── mapping.py                    Generate analog channel mapping
-│   ├── rename.py                     Rename analog channels in FIF files
-│   └── analog_channel_mapping.json  Default mapping (ai1–ai20 → labelled channels)
 ├── hpi/
 │   ├── __init__.py
 │   ├── _core.py                      Shared HPI pipeline (fit_hpi, fit_hpi_amplitudes,
 │   │                                 apply_transform, save_raw, compute_fit_diagnostics)
 │   ├── coregister.py                 Unified single/multi-file entry point
-│   └── check.py                      Dipole-fit HPI quality check
-└── tools/
-    ├── __init__.py
-    ├── check_events.py               Inspect trigger events in FIF files
-    ├── helmetscan_2d.py              2-D helmet scan layout plot
-    ├── helmetscan_3d_vtk.py          3-D VTK helmet scan visualisation (requires vtk, PyQt5)
-    ├── hedscan_layout.mat            HEDscan layout file
-    ├── fieldlinebeta2bz_helmet.mat   Fieldline helmet layout file
-    └── data_sensors.csv              Sensor slot template for 3-D visualisation
+│   ├── check.py                      Dipole-fit HPI quality check
+│   └── plot_hpi.py                   Check newest files matching globs
+├── tools/
+│   ├── __init__.py
+│   ├── check_events.py               Inspect trigger events in FIF files
+│   ├── helmetscan_2d.py              2-D helmet scan layout plot
+│   ├── helmetscan_3d_vtk.py          3-D VTK helmet scan visualisation (requires vtk, PyQt5)
+│   ├── hedscan_layout.mat            HEDscan layout file
+│   ├── fieldlinebeta2bz_helmet.mat    Fieldline helmet layout file
+│   └── data_sensors.csv              Sensor slot template for 3-D visualisation
+├── archive/                          Historical sources (not installed)
+└── run_hpi.py                        Supported source-tree launcher
 ```
 
 ## Archived code
 
 `archive/` retains the former `add_hpi` implementation and copied MNE cHPI
 module for historical reference. These files are not part of the installed
-package or the supported HPI workflow; use `opmutil coregister` instead.
+package or the supported HPI workflow; use `opmutil hpi coregister` instead.
 
 ## opmutil CLI
 
-`opmutil` is the single executable for all HPI and utility scripts.
+`opmutil` groups HPI operations under `hpi` and channel operations under
+`channel`. Other tools remain available through their module entry points.
 
 ```
-usage: opmutil [-h] [--version] {check,coregister} ...
+opmutil hpi coregister [arguments]
+opmutil hpi check [arguments]
+opmutil hpi plot-hpi [arguments]
+opmutil channel split-triggers INPUT [-o OUTPUT] [-t CHANNEL]
+opmutil channel analog-rename [--file FILE] [--newfile FILE] [--map JSON]
+opmutil channel analog-mapping [--output FILE]
 ```
 
-### `opmutil coregister`
+Use `opmutil --help`, `opmutil hpi --help`, or `opmutil channel --help` to
+list operations; append `--help` to an operation for its arguments.
+`opmutil --version` remains supported. Missing/unknown groups or operations
+fail before any data is read or written.
+
+### Clean-break migration
+
+Old analog/trigger module paths are removed, without compatibility wrappers.
+Old flat HPI commands fail with a migration message rather than forwarding to
+the grouped commands. Update scripts and imports as follows:
+
+| Former path or command (unsupported) | Current replacement |
+|------------------------------------|---------------------|
+| `opmutil coregister` | `opmutil hpi coregister` |
+| `opmutil check` | `opmutil hpi check` |
+| `opmutil plot-hpi` | `opmutil hpi plot-hpi` |
+| `python run_hpi.py coregister` / `check` / `plot-hpi` | `python run_hpi.py hpi coregister` / `check` / `plot-hpi` |
+| `opm_utility_scripts.analog` | `opm_utility_scripts.channels.analog` |
+| `opm_utility_scripts.analog.mapping` | `opm_utility_scripts.channels.analog.mapping` |
+| `opm_utility_scripts.analog.rename` | `opm_utility_scripts.channels.analog.rename` |
+| `opm_utility_scripts.triggers` / direct `triggers.py` execution | `python -m opm_utility_scripts.channels.triggers` or `opmutil channel split-triggers` |
+| `channels.py` implementation | `channels/core.py`; public imports from `opm_utility_scripts.channels` are unchanged |
+| Mapping module writing its bundled JSON by default | Add `--output FILE` to write a caller-selected file; without it, no file is written |
+
+Existing top-level function exports and HPI `python -m` entry points remain
+supported. Do not execute relocated package files directly; use `python -m`,
+the console script, or the source-tree launcher.
+
+### `opmutil hpi coregister`
 
 Select one or more data files; the transform is fitted once and applied to all
 selected files. Output suffix: `_proc-hpi_raw.fif`, or
@@ -75,10 +115,10 @@ command works non-interactively, interactively, or anywhere in between.
 
 ```bash
 # Fully interactive (command-line prompts)
-opmutil coregister
+opmutil hpi coregister
 
 # Fully non-interactive
-opmutil coregister \
+opmutil hpi coregister \
     --data AudOdd_raw.fif RSEO_raw.fif \
     --hpi  HPIBefore_raw.fif \
     --pol  digitisation.json \
@@ -86,7 +126,7 @@ opmutil coregister \
     --save --overwrite --plot
 
 # With noise-reference bad-channel detection and a custom GOF threshold
-opmutil coregister \
+opmutil hpi coregister \
     --data AudOdd_raw.fif \
     --hpi  HPIBefore_raw.fif \
     --pol  digitisation.json \
@@ -95,7 +135,7 @@ opmutil coregister \
     --save
 
 # Uncentred matching only (not the complete historical legacy engine)
-opmutil coregister \
+opmutil hpi coregister \
     --data AudOdd_raw.fif \
     --hpi  HPIBefore_raw.fif \
     --pol  digitisation.json \
@@ -103,7 +143,7 @@ opmutil coregister \
     --save
 
 # Without rigid-refinement optimization
-opmutil coregister \
+opmutil hpi coregister \
     --data AudOdd_raw.fif \
     --hpi  HPIBefore_raw.fif \
     --pol  digitisation.json \
@@ -167,7 +207,7 @@ This three-coil acceptance rule is separate from the four-coil refinement rule.
 
 ### Settings sidecars
 
-With `coregister --save`, a settings sidecar is written **per
+With `opmutil hpi coregister --save`, a settings sidecar is written **per
 individual transformed data output** by default, next to that output, not once per HPI
 recording or batch. Its name is
 `hpi_<output-basename-with-.fif-replaced-by-.json>`. For example:
@@ -178,7 +218,7 @@ recording or batch. Its name is
 | `subject_proc-hpi+ds_raw.fif` | `hpi_subject_proc-hpi+ds_raw.json` |
 
 ```bash
-opmutil coregister \
+opmutil hpi coregister \
     --data subject_raw.fif resting_raw.fif \
     --hpi HPIBefore_raw.fif --pol digitisation.json \
     --freq 33 --sfreq 1000 --save
@@ -236,7 +276,7 @@ sequential fitter. Replace paths and frequency with values for your recording.
 **v0.3.0**:
 
 ```bash
-opmutil coregister \
+opmutil hpi coregister \
     --data subject_raw.fif \
     --hpi HPIBefore_raw.fif --pol digitisation.json \
     --freq 33 --bad-channel-policy auto \
@@ -253,7 +293,7 @@ coregister writes a provenance sidecar for each output by default; use
 **v0.2.0**:
 
 ```bash
-opmutil coregister \
+opmutil hpi coregister \
     --data subject_raw.fif \
     --hpi HPIBefore_raw.fif --pol digitisation.json \
     --freq 33 --bad-channel-policy auto \
@@ -270,7 +310,7 @@ command is only the closest available mapping.
 **v0.1.0**:
 
 ```bash
-opmutil coregister \
+opmutil hpi coregister \
     --data subject_raw.fif \
     --hpi HPIBefore_raw.fif --pol digitisation.json \
     --freq 33 --bad-channel-policy none \
@@ -288,7 +328,7 @@ without changing the rest of the current pipeline.
 
 The `--localization-grid` option defaults to `medium` (5 mm grid and 2 mm distance).
 
-### `opmutil check`
+### `opmutil hpi check`
 
 Checks an HPI recording by fitting magnetic dipoles to the detected coil
 fields.  Four modes depending on which arguments are supplied:
@@ -302,21 +342,21 @@ fields.  Four modes depending on which arguments are supplied:
 
 ```bash
 # HPI-only (no polhemus required)
-opmutil check --hpi HPIbefore_raw.fif
+opmutil hpi check --hpi HPIbefore_raw.fif
 
 # Full coregistration
-opmutil check --hpi HPIbefore_raw.fif --pol digitisation.json
+opmutil hpi check --hpi HPIbefore_raw.fif --pol digitisation.json
 
 # Override drive frequency and GOF threshold; verbose output
-opmutil check --hpi HPIbefore_raw.fif --pol digitisation.json \
+opmutil hpi check --hpi HPIbefore_raw.fif --pol digitisation.json \
     --freq 33 --gof 0.95 --detailed
 
 # With noise-reference bad-channel detection and rigid-refinement optimization
-opmutil check --hpi HPIbefore_raw.fif --pol digitisation.json \
+opmutil hpi check --hpi HPIbefore_raw.fif --pol digitisation.json \
     --reffile RestingState_raw.fif --optimization rigid
 
 # Uncentred matching only (not the complete historical legacy engine)
-opmutil check --hpi HPIbefore_raw.fif --pol digitisation.json \
+opmutil hpi check --hpi HPIbefore_raw.fif --pol digitisation.json \
     --no-center-matching
 ```
 
@@ -334,23 +374,57 @@ opmutil check --hpi HPIbefore_raw.fif --pol digitisation.json \
 See the shared behavior controls above for noise policy, sensor population,
 activation window, GOF comparison, matching and settings output.
 
-### `opmutil plot-hpi`
+### `opmutil hpi plot-hpi`
 
 Selects the newest file matching each supplied glob and passes the selected
 paths to `check`. File creation time is used where available, with modification
 time as a fallback. Omit `--pol-glob` for HPI-only plotting. Options supported
-by `check` (such as `--freq` and `--detailed`) can be appended.
+by `check` (such as `--detailed`) can be appended. This wrapper uses the
+default drive frequency and rejects `--freq`; use `opmutil hpi check` or
+`opmutil hpi coregister` to select a custom frequency.
 
 ```bash
-opmutil plot-hpi \
+opmutil hpi plot-hpi \
     --hpi-glob '/data/sub-01/**/HPI*raw.fif' \
     --pol-glob '/data/sub-01/**/digitisation*.json' \
-    --freq 33 --detailed
+    --detailed
 ```
+
+### Channel operations and overwrite behavior
+
+```bash
+# Split di1 into four 8-bit STIM channels (trig0 through trig3)
+opmutil channel split-triggers my_raw.fif
+opmutil channel split-triggers my_raw.fif -o my_split_raw.fif -t di38
+
+# Generate a caller-owned mapping, then use it for analog renaming
+opmutil channel analog-mapping --output my_mapping.json
+opmutil channel analog-rename --file my_raw.fif \
+    --newfile my_renamed_raw.fif --map my_mapping.json
+```
+
+**Mapping generation writes only when `--output FILE` is supplied.** Without it,
+`main([])` returns the mapping dictionary and the CLI exits without writing or
+printing it. It never writes to the bundled
+`channels/analog/analog_channel_mapping.json`. An existing output JSON is
+overwritten; invalid destinations produce an error. Without `--map`, analog
+renaming uses the bundled default independently of the working directory.
+
+**FIF overwrite defaults are unchanged:**
+
+- `split-triggers` keeps the original channels and adds `trig0` through `trig3`.
+  Without `-o`, `my_raw.fif` becomes `my_trig_raw.fif`; other names use
+  `<stem>_trig.fif`. Existing destination files are overwritten, including an
+  explicitly selected input path.
+- `analog-rename` **overwrites the input FIF when `--newfile` is omitted**.
+  An explicit `--newfile` also overwrites an existing destination. Choose a
+  separate output path to preserve the input recording.
+- HPI coregistration saves only with `--save` and overwrites existing FIF outputs
+  only with `--overwrite`; those flags default to off.
 
 ## Submodules (python -m)
 
-All submodules remain runnable with `python -m` directly:
+Supported module entry points include:
 
 ```bash
 # HPI coregistration
@@ -359,36 +433,47 @@ python -m opm_utility_scripts.hpi.coregister
 # HPI quality check
 python -m opm_utility_scripts.hpi.check --hpi HPIbefore_raw.fif
 
+# Plot HPI checks for the newest matching file
+python -m opm_utility_scripts.hpi.plot_hpi --hpi-glob '/data/**/HPI*raw.fif'
+
+# Split packed trigger channels
+python -m opm_utility_scripts.channels.triggers my_raw.fif -o my_split_raw.fif
+
 # Inspect trigger events
 python -m opm_utility_scripts.tools.check_events --file my_raw.fif --stim di38
 
 # 2-D helmet layout
 python -m opm_utility_scripts.tools.helmetscan_2d
 
-# Regenerate analog channel mapping JSON
-python -m opm_utility_scripts.analog.mapping
+# Generate analog channel mapping JSON at a caller-selected path
+python -m opm_utility_scripts.channels.analog.mapping --output my_mapping.json
 
 # Rename analog channels in a FIF file
-python -m opm_utility_scripts.analog.rename --file my_raw.fif --newfile my_renamed_raw.fif
+python -m opm_utility_scripts.channels.analog.rename --file my_raw.fif --newfile my_renamed_raw.fif
 ```
 
-## Legacy usage
+## Source-tree launcher
 
-`run_hpi.py` is kept as a compatibility wrapper for running from the source
-tree without installing:
+`run_hpi.py` is the supported launcher for running from the source tree without
+installing. It uses the new grouped arguments, not the historical flat syntax:
 
 ```bash
-python run_hpi.py coregister
-python run_hpi.py check --hpi HPIbefore_raw.fif
-python run_hpi.py check --hpi HPIbefore_raw.fif --pol digitisation.json
+python run_hpi.py hpi coregister
+python run_hpi.py hpi check --hpi HPIbefore_raw.fif
+python run_hpi.py hpi check --hpi HPIbefore_raw.fif --pol digitisation.json
+python run_hpi.py hpi plot-hpi --hpi-glob '/data/**/HPI*raw.fif'
+python run_hpi.py channel split-triggers my_raw.fif -o my_split_raw.fif
+python run_hpi.py channel analog-mapping --output my_mapping.json
+python run_hpi.py channel analog-rename --file my_raw.fif --newfile my_renamed_raw.fif
 ```
 
 It delegates directly to `opmutil`'s `cli.main()` and accepts the same
-arguments.
+arguments. An absolute path to `run_hpi.py` also works from another working
+directory; recording/output paths are resolved relative to that directory.
 
 ## Public API
 
-The `channels`, `viz`, `io`, and `analog.*` symbols below are also re-exported
+The channel helpers, `viz`, `io`, and `channels.analog.*` symbols below are also re-exported
 (lazily) directly from the top-level `opm_utility_scripts` package, e.g.
 `from opm_utility_scripts import plot_hpi_alignment` works. The `hpi.*`
 symbols are not re-exported at the top level and must be imported from the
@@ -407,12 +492,17 @@ from opm_utility_scripts.io import (
     get_file, get_files, get_input, get_boolean, write_bw_marker_file,
     load_datafile, load_hpifile, load_polhemus, select_best_hpi_file,
 )
-from opm_utility_scripts.analog.mapping import generate_analog_channel_mapping   # was generate_mapping
-from opm_utility_scripts.analog.rename import rename_channels
+from opm_utility_scripts.channels.analog.mapping import generate_analog_channel_mapping   # was generate_mapping
+from opm_utility_scripts.channels.analog.rename import rename_channels
+from opm_utility_scripts.channels.triggers import split_trigger_channel
 from opm_utility_scripts.hpi import (
     fit_hpi, fit_hpi_amplitudes, apply_transform, save_raw, compute_fit_diagnostics,
 )
 ```
+
+Channel helpers are implemented in `opm_utility_scripts.channels.core` and
+re-exported unchanged from `opm_utility_scripts.channels`. `split_trigger_channel`
+is imported from its canonical module; it is not a top-level lazy export.
 
 ## Dependencies
 

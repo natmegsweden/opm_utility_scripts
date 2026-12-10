@@ -32,17 +32,19 @@ opmutil = "opm_utility_scripts.cli:main"
 include-package-data = true
 packages = [
     "opm_utility_scripts",
-    "opm_utility_scripts.analog",
+    "opm_utility_scripts.channels",
+    "opm_utility_scripts.channels.analog",
     "opm_utility_scripts.hpi",
     "opm_utility_scripts.tools",
 ]
 
 [tool.setuptools.package-dir]
 opm_utility_scripts = "."
-"opm_utility_scripts.analog" = "analog"
+"opm_utility_scripts.channels" = "channels"
+"opm_utility_scripts.channels.analog" = "channels/analog"
 "opm_utility_scripts.hpi" = "hpi"
 "opm_utility_scripts.tools" = "tools"
 
 [tool.setuptools.package-data]
-"opm_utility_scripts.analog" = ["analog_channel_mapping.json"]
+"opm_utility_scripts.channels.analog" = ["analog_channel_mapping.json"]
 "opm_utility_scripts.tools" = ["*.csv", "*.mat"]

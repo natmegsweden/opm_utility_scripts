@@ -6,20 +6,16 @@ Analog channel mapping for OPM-MEG recordings.
 Generates a mapping from raw hardware channel names (ai1, ai2, …) to
 human-readable names with correct MNE channel kinds and units.
 
-Run as a script to regenerate ``analog_channel_mapping.json`` in the same
-directory:
+Run as a script to write a mapping to a caller-selected file:
 
-    python -m opm_utility_scripts.analog.mapping
+    python -m opm_utility_scripts.channels.analog.mapping --output mapping.json
 """
 
 import json
+import argparse
 from pathlib import Path
 
 from mne._fiff.constants import FIFF
-
-# JSON file lives alongside this source file.
-_MAPPING_FILE = Path(__file__).parent / 'analog_channel_mapping.json'
-
 
 def generate_analog_channel_mapping():
     """
@@ -70,8 +66,24 @@ def generate_analog_channel_mapping():
     return mapping
 
 
-if __name__ == "__main__":
+def main(argv=None):
+    """Return the mapping, optionally writing it to an explicit output file."""
+    parser = argparse.ArgumentParser(description="Generate an analog channel mapping JSON file.")
+    parser.add_argument('--output', type=Path, help="Optional destination JSON file (overwrites if present)")
+    args = parser.parse_args(argv)
     mapping = generate_analog_channel_mapping()
-    with open(_MAPPING_FILE, "w") as f:
-        json.dump(mapping, f, indent=4)
-    print(f"Wrote {_MAPPING_FILE}")
+    if args.output is None:
+        return mapping
+    if args.output.resolve() == Path(__file__).with_name('analog_channel_mapping.json').resolve():
+        parser.error('--output must not overwrite the bundled mapping resource')
+    try:
+        with args.output.open("w") as f:
+            json.dump(mapping, f, indent=4)
+    except OSError as exc:
+        parser.error(f"Cannot write mapping to {args.output}: {exc}")
+    print(f"Wrote {args.output}")
+    return mapping
+
+
+if __name__ == "__main__":
+    main()

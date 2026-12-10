@@ -147,7 +147,7 @@ def main(argv=None):
     # This wrapper intentionally fixes frequency handling to check defaults.
     # Reject legacy --freq passthrough explicitly for clarity.
     if '--freq' in check_args or any(arg.startswith('--freq=') for arg in check_args):
-        parser.error('--freq is not supported by plot-hpi; use opmutil check/coregister if you need custom frequency.')
+        parser.error('--freq is not supported by plot-hpi; use opmutil hpi check or opmutil hpi coregister if you need custom frequency.')
 
     try:
         hpi_candidates = _sorted_matches(args.hpi_glob, extensions=('.fif',))

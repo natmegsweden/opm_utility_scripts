@@ -8,21 +8,17 @@ recording and optionally saves the result.
 
 Usage (command line)::
 
-    python -m opm_utility_scripts.analog.rename \\
+    python -m opm_utility_scripts.channels.analog.rename \\
         --file my_raw.fif \\
         --newfile my_renamed_raw.fif
 """
 
 import json
+from importlib.resources import files
 from os.path import isfile
-from pathlib import Path
 from typing import Union
 
 import mne
-
-# Default mapping file lives alongside this source file.
-_DEFAULT_MAPPING = Path(__file__).parent / 'analog_channel_mapping.json'
-
 
 def rename_channels(fif: Union[str, mne.io.BaseRaw], mapping, newpath=None):
     """
@@ -84,26 +80,32 @@ def rename_channels(fif: Union[str, mne.io.BaseRaw], mapping, newpath=None):
     return raw
 
 
-def _args_parser():
+def _args_parser(argv=None):
     import argparse
     parser = argparse.ArgumentParser(description="Rename analog channels in a raw FIF file.")
     parser.add_argument('--file', type=str, help="Path to the raw (fif) file")
     parser.add_argument('--newfile', type=str, help="Path to save new raw (fif) file.  Overwrites if omitted.")
     parser.add_argument('--map', type=str, help="Select analog channel mapping file")
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
-if __name__ == "__main__":
-    args = _args_parser()
+def main(argv=None):
+    args = _args_parser(argv)
     fif_path = args.file if args.file else None
     if not fif_path or not isfile(fif_path):
         print("Invalid or missing file path.  Please provide a valid raw (fif) file.")
-    map_path = args.map if args.map else str(_DEFAULT_MAPPING)
+    map_path = args.map
     if not args.map:
-        print(f"Using default mapping: {map_path}")
+        resource = files(__package__).joinpath('analog_channel_mapping.json')
+        print(f"Using default mapping: {resource}")
+        map_path = json.loads(resource.read_text(encoding='utf-8'))
     else:
         print(args.map)
     newfile = args.newfile if args.newfile else fif_path
     if not args.newfile:
         print('Overwriting raw file')
     rename_channels(fif_path, map_path, newfile)
+
+
+if __name__ == "__main__":
+    main()
