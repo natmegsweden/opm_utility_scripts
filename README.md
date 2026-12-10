@@ -50,6 +50,12 @@ opm_utility_scripts/
     └── data_sensors.csv              Sensor slot template for 3-D visualisation
 ```
 
+## Archived code
+
+`archive/` retains the former `add_hpi` implementation and copied MNE cHPI
+module for historical reference. These files are not part of the installed
+package or the supported HPI workflow; use `opmutil coregister` instead.
+
 ## opmutil CLI
 
 `opmutil` is the single executable for all HPI and utility scripts.
