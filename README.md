@@ -1,11 +1,11 @@
-# opm_utility_scripts
+# OPM Utility Scripts
 
-Utility package for Fieldline OPM-MEG data processing.
+Utilities for FieldLine OPM-MEG data processing, including HPI coregistration,
+quality checks, visualization, and channel tools.
 
-## Installation
+## Install
 
 ```bash
-# Core install (HPI coregistration + channel utilities)
 pip install .
 
 # Include tools that need pandas (helmetscan_2d, check_events)
