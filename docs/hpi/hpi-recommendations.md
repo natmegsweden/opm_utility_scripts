@@ -6,8 +6,8 @@ inspect the result with `opm_utility_scripts`.
 
 !!! info "Practical Recommendations" 
 
-      1. Start with a `--localization-grid fine`, `--gof 0.95`, and `--optimization none`.
-      2. Use a clean resting state recording for noisy-channel detection when available and reference snippet is not included in HPI recording use `--bad-channel-policy auto`.
+      1. Start with (defaults) `--localization-grid fine`, `--gof 0.95`, `--optimization none`, and `--activation-window-s 8`.
+      2. When no clean reference tail is included in the HPI recording, supply a clean resting-state recording with `--reffile resting_state_raw.fif --bad-channel-policy auto` for noisy-channel detection.
       3. Inspect the fit rather than accepting output from a successful command as proof of a good registration.
       4. Compare settings on representative data before processing a full cohort.
 
@@ -20,7 +20,7 @@ Coregistration connects three coordinate frames:
 1. **Device/MEG frame:** the HPI coils are localized relative to the MEG sensor
    array from the magnetic fields recorded during HPI activation.
 2. **Head frame:** the Polhemus digitisation records the HPI coil positions and
-   head landmarks on the participant.
+   head landmarks on the participant. Derived either from SQUID fif-recording (legacy) or from JSON-file using [Pylhemus](https://github.com/natmegsweden/pylhemus).
 3. **MRI frame:** the digitised head is aligned to the participant's MRI, for
    example with MNE's coregistration GUI.
 
@@ -82,10 +82,14 @@ and that every active HPI coil has a corresponding digitised position.
 
 ## Run A Recommended Baseline
 
-A fine grid is recommended with a GOF threshold of `0.95`. The current `coregister`.
+A fine grid is recommended with a GOF threshold of `0.95`, no rigid-GOF
+refinement, and a 2-second activation window. These are the current shared
+`opmutil hpi coregister` and `opmutil hpi check` defaults; the examples make
+them explicit for reproducibility. Coregistration defaults to a drive frequency
+of 33 Hz and a target sampling frequency of 1000 Hz.
 
 ```bash
-opmutil coregister \
+opmutil hpi coregister \
     --data subject_raw.fif \
     --hpi HPIbefore_raw.fif \
     --pol digitisation.json \
@@ -93,6 +97,7 @@ opmutil coregister \
     --gof 0.95 \
     --localization-grid fine \
     --optimization none \
+    --activation-window-s 8 \
     --save --plot
 ```
 
@@ -100,7 +105,7 @@ Replace file names and frequency with the values for the recording. Add a
 reference recording when available:
 
 ```bash
-opmutil coregister \
+opmutil hpi coregister \
     --data subject_raw.fif \
     --hpi HPIbefore_raw.fif \
     --pol digitisation.json \
@@ -109,20 +114,29 @@ opmutil coregister \
     --gof 0.95 \
     --localization-grid fine \
     --optimization none \
+    --activation-window-s 8 \
     --save --plot
 ```
 
-See the [full CLI guide](hpi.md#opmutil-coregister) for other options and
-batch processing. `opmutil check` can also inspect an HPI recording without
-applying the transform.
+See the [full CLI guide](hpi.md#opmutil-hpi-coregister) for other options and
+batch processing. [`opmutil hpi check`](hpi.md#opmutil-hpi-check) can also inspect
+an HPI recording without applying the transform.
+
+For Python processing, see the [Python example](hpi.md#python), which explicitly
+selects the same baseline. Python `fit_hpi()` defaults to a medium grid and
+`optim="rigid"` (the `rigid_gof` alias), while the lower-level
+`fit_hpi_amplitudes()` defaults to an 8-second activation window. Do not assume
+that Python defaults match the shared CLI. The
+[`plot-hpi` wrapper](hpi.md#opmutil-hpi-plot-hpi) also defaults to medium and
+rejects `--freq`.
 
 ## Choose A Localization Grid
 
 | Grid | Approximate spacing | When to use it |
 |------|---------------------|----------------|
 | `coarse` | 10 mm | Fast exploration; may give a weaker starting point. |
-| `medium` | 5 mm | Faster general-purpose default. |
-| `fine` | 2 mm | Recommended for careful fits when runtime permits. |
+| `medium` | 5 mm | Faster general-purpose option; Python `fit_hpi()` and `plot-hpi` default, not the shared CLI default. |
+| `fine` | 2 mm | Recommended for careful fits when runtime permits; shared `coregister`/`check` CLI default. |
 | `mne_stock` | MNE stock grid | Comparison with MNE's stock guess construction. |
 
 The spacing values describe the package's `coarse`, `medium`, and `fine`

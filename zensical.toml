@@ -4,11 +4,14 @@ site_description = "Utilities for FieldLine OPM-MEG data processing."
 docs_dir = "docs"
 site_dir = "site"
 nav = [
-  { "Utilities" = "index.md"},
+  {"Overview" = "index.md"},
   {"HPI" = [
   "hpi/hpi.md",
   "hpi/hpi-recommendations.md"
-  ]}
+  ]},
+  { "Channels" = ["channels.md"]},
+  { "Tools" = ["tools.md"]}
+  
 ]
 
 [project.theme]

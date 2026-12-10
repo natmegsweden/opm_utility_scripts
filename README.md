@@ -8,14 +8,21 @@ quality checks, visualization, and channel tools.
 ```bash
 pip install .
 
-# Include tools that need pandas (helmetscan_2d, check_events)
+# Include helmet visualization tools that need pandas
 pip install ".[tools]"
 
 # Include the 3-D VTK visualiser (also needs pandas, PyQt5, vtk)
 pip install ".[vtk]"
+
+# Include the documentation builder
+pip install ".[docs]"
 ```
 
-After installation the `opmutil` executable is available on `PATH`.
+Python 3.10 or newer is required. After installation the `opmutil` executable
+is available on `PATH`. The [documentation overview](docs/index.md) links to
+dedicated [Channels](docs/channels.md), [Tools](docs/tools.md), and
+[HPI](docs/hpi/hpi.md) guides. Build them with `zensical build --strict`
+or preview with `zensical serve` from the repository root after installing `.[docs]`.
 
 For local development without installation, use `run_hpi.py` with the same
 grouped arguments (see [Source-tree launcher](#source-tree-launcher)).
@@ -41,6 +48,7 @@ opm_utility_scripts/
 │   ├── __init__.py
 │   ├── _core.py                      Shared HPI pipeline (fit_hpi, fit_hpi_amplitudes,
 │   │                                 apply_transform, save_raw, compute_fit_diagnostics)
+│   ├── _options.py                   Shared HPI CLI arguments and defaults
 │   ├── coregister.py                 Unified single/multi-file entry point
 │   ├── check.py                      Dipole-fit HPI quality check
 │   └── plot_hpi.py                   Check newest files matching globs
@@ -52,15 +60,8 @@ opm_utility_scripts/
 │   ├── hedscan_layout.mat            HEDscan layout file
 │   ├── fieldlinebeta2bz_helmet.mat    Fieldline helmet layout file
 │   └── data_sensors.csv              Sensor slot template for 3-D visualisation
-├── archive/                          Historical sources (not installed)
 └── run_hpi.py                        Supported source-tree launcher
 ```
-
-## Archived code
-
-`archive/` retains the former `add_hpi` implementation and copied MNE cHPI
-module for historical reference. These files are not part of the installed
-package or the supported HPI workflow; use `opmutil hpi coregister` instead.
 
 ## opmutil CLI
 
@@ -110,7 +111,7 @@ Select one or more data files; the transform is fitted once and applied to all
 selected files. Output suffix: `_proc-hpi_raw.fif`, or
 `_proc-hpi+ds_raw.fif` when resampling changes the sampling frequency.
 
-Omitted required inputs are requested through command-line prompts, so the
+Omitted required file inputs are requested through command-line prompts, so the
 command works non-interactively, interactively, or anywhere in between.
 
 ```bash
@@ -142,7 +143,7 @@ opmutil hpi coregister \
     --no-center-matching \
     --save
 
-# Without rigid-refinement optimization
+# Explicitly select the default (no rigid-refinement optimization)
 opmutil hpi coregister \
     --data AudOdd_raw.fif \
     --hpi  HPIBefore_raw.fif \
@@ -156,13 +157,13 @@ opmutil hpi coregister \
 | `--data` | One or more data files to apply the transform to | *(ask)* |
 | `--hpi` | Raw HPI recording | *(ask)* |
 | `--pol` | Polhemus digitisation file (`.json` or `.fif`) | *(ask)* |
-| `--reffile` | Optional reference recording (e.g. resting state) used for background-power-based noisy channel detection | `auto` tries a clean HPI tail if omitted |
-| `--freq` | HPI drive frequency in Hz | *(ask)* |
+| `--reffile` | Optional reference recording (e.g. resting state) used for background-power-based noisy channel detection | none; default noise policy tries a clean HPI tail |
+| `--freq` | HPI drive frequency in Hz | `33` |
 | `--gof` | Minimum dipole GOF for a coil to be included in the device-to-head transform fit | `0.95` |
 | `--no-center-matching` | Compatibility alias for `--matching-strategy coordinate_nearest`; changes matching only, independently of refinement | centred |
-| `--optimization` | Post-registration refinement: `none` or `rigid_gof` (bounded L-BFGS-B maximizing field-fit GOF); `rigid` is an alias for `rigid_gof` | `rigid_gof` |
-| `--sfreq` | Target sampling frequency in Hz | *(ask)* |
-| `--save` / `--overwrite` / `--plot` | Save outputs, overwrite existing FIF files, show alignment plot (not automatically saved) | off |
+| `--optimization` | Post-registration refinement: `none` or `rigid_gof` (bounded L-BFGS-B maximizing field-fit GOF); `rigid` is an alias for `rigid_gof` | `none` |
+| `--sfreq` | Target sampling frequency in Hz | `1000` |
+| `--save` / `--overwrite` / `--plot` | Save FIF outputs, overwrite existing FIF files, show and save an alignment PNG | off |
 
 The following behavior controls are shared by `coregister` and `check`:
 
@@ -170,7 +171,7 @@ The following behavior controls are shared by `coregister` and `check`:
 |------|-------------|---------|
 | `--bad-channel-policy {auto,reference,none}` | `auto`: use the reference or a clean final five-second HPI tail, warning and skipping detection if unavailable; `reference`: require `--reffile`; `none`: skip noise detection. Explicit bads and invalid geometry are still excluded | `auto` |
 | `--activation-window-s` | Actual amplitude-fit duration in seconds, centred on the detected activation midpoint; insufficient activation or out-of-bounds windows raise an error | `2.0` |
-| `--localization-grid {coarse,medium,fine,mne_stock}` | OPM initial-guess grid: `coarse` 10 mm spacing / 5 mm clearance, `medium` 5 / 2 mm, `fine` 2 / 1 mm. `mne_stock` reproduces MNE 1.12.1 guess construction, not a different localizer (see below) | `medium` |
+| `--localization-grid {coarse,medium,fine,mne_stock}` | OPM initial-guess grid: `coarse` 10 mm spacing / 5 mm clearance, `medium` 5 / 2 mm, `fine` 2 / 1 mm. `mne_stock` reproduces MNE 1.12.1 guess construction, not a different localizer (see below) | `fine` |
 | `--gof-comparison {inclusive,strict}` | Include coils with GOF `>= --gof` or `> --gof`, respectively | `inclusive` |
 | `--matching-strategy {centroid_nearest,coordinate_nearest}` | Nearest-target matching after centring each point cloud, or on raw coordinates; mutually exclusive with `--no-center-matching` | `centroid_nearest` |
 | `--allow-repeated-matches` | Permit repeated nearest targets; degenerate rigid fits still raise an error | off (unique targets required) |
@@ -244,7 +245,7 @@ from opm_utility_scripts.hpi import fit_hpi, apply_transform, save_raw
 from opm_utility_scripts.hpi._core import write_settings_json
 
 hpifile, polfile = "HPIBefore_raw.fif", "digitisation.json"
-fit = fit_hpi(hpifile, polfile, 33, optim="rigid_gof")
+fit = fit_hpi(hpifile, polfile, 33, optim="none", localization_grid="fine")
 target_sfreq = 1000
 for datafile in ("subject_raw.fif", "resting_raw.fif"):
     source_sfreq = mne.io.read_info(datafile, verbose="error")["sfreq"]
@@ -285,8 +286,9 @@ opmutil hpi coregister \
     --optimization rigid_gof --save
 ```
 
-This is the closest match to current defaults: consistent OPM magnetometer ordering,
-unique matches, and bounded field-GOF refinement. When saving transformed FIFs,
+This explicitly enables bounded field-GOF refinement; the current CLI default
+is `none`. It retains consistent OPM magnetometer ordering and unique matches.
+When saving transformed FIFs,
 coregister writes a provenance sidecar for each output by default; use
 `--settings-json /existing/sidecar-directory` to change the sidecar directory.
 
@@ -323,10 +325,11 @@ This does not select the historical duplicate-frequency amplitude model,
 integer-frequency peak spacing, or legacy input parsing. The current sequential
 fitter and its non-degeneracy checks remain in effect. To test whether the
 localization search grid explains a result difference, add
-`--localization-grid coarse`; this selects the stock-MNE initial-guess grid
+`--localization-grid mne_stock`; this selects the stock-MNE initial-guess grid
 without changing the rest of the current pipeline.
 
-The `--localization-grid` option defaults to `medium` (5 mm grid and 2 mm distance).
+For `coregister` and `check`, `--localization-grid` defaults to `fine`
+(2 mm grid and 1 mm clearance). The `plot-hpi` wrapper defaults to `medium`.
 
 ### `opmutil hpi check`
 
@@ -338,7 +341,7 @@ fields.  Four modes depending on which arguments are supplied:
 | `--hpi` only | HPI-only — GOF + device-frame coil positions |
 | `--pol` only | Polhemus-only — dig point summary + head-frame distances |
 | `--hpi` + `--pol` | Full coregistration — GOF, residuals, recommendations |
-| neither | GUI dialogs for both files |
+| neither | Interactive command-line prompts for both files |
 
 ```bash
 # HPI-only (no polhemus required)
@@ -365,10 +368,10 @@ opmutil hpi check --hpi HPIbefore_raw.fif --pol digitisation.json \
 | `--hpi` | Path to the raw HPI `.fif` file | *(ask)* |
 | `--pol` | Path to Polhemus file (`.fif` or `.json`) | *(ask)* |
 | `--freq` | HPI drive frequency in Hz | `33` |
-| `--reffile` | Optional reference recording used for background-power-based noisy channel detection | `auto` tries a clean HPI tail if omitted |
+| `--reffile` | Optional reference recording used for background-power-based noisy channel detection | none; default noise policy tries a clean HPI tail |
 | `--gof` | Minimum dipole GOF for a coil to be included in the device-to-head transform fit | `0.95` |
 | `--detailed` | Show full diagnostics in `--hpi` + `--pol` mode | off |
-| `--optimization` | `none` or `rigid_gof`; `rigid` is a compatibility alias. Applies in full coregistration mode | `rigid_gof` |
+| `--optimization` | `none` or `rigid_gof`; `rigid` is a compatibility alias. Applies in full coregistration mode | `none` |
 | `--no-center-matching` | Alias for `--matching-strategy coordinate_nearest`, independent of refinement; applies in full coregistration mode | centred |
 
 See the shared behavior controls above for noise policy, sensor population,
@@ -376,12 +379,18 @@ activation window, GOF comparison, matching and settings output.
 
 ### `opmutil hpi plot-hpi`
 
-Selects the newest file matching each supplied glob and passes the selected
-paths to `check`. File creation time is used where available, with modification
-time as a fallback. Omit `--pol-glob` for HPI-only plotting. Options supported
+Selects the newest matching Polhemus file and tries HPI files newest first,
+skipping files without active HPI outputs or detectable drive peaks, then
+passes selected paths to `check`. Matching is case-insensitive and excludes
+processed filenames containing `-proc` or `_proc` entities. File creation time
+is used where available, with modification time as a fallback. Omit
+`--pol-glob` for HPI-only plotting. Options supported
 by `check` (such as `--detailed`) can be appended. This wrapper uses the
 default drive frequency and rejects `--freq`; use `opmutil hpi check` or
-`opmutil hpi coregister` to select a custom frequency.
+`opmutil hpi coregister` to select a custom frequency. Its localization grid
+defaults to `medium`, unlike the `fine` default of `check` and `coregister`;
+add `--localization-grid fine` to use the same grid. Its bad-channel policy
+defaults to `none`; add `--bad-channel-policy auto` to match the shared CLI.
 
 ```bash
 opmutil hpi plot-hpi \
@@ -504,6 +513,29 @@ Channel helpers are implemented in `opm_utility_scripts.channels.core` and
 re-exported unchanged from `opm_utility_scripts.channels`. `split_trigger_channel`
 is imported from its canonical module; it is not a top-level lazy export.
 
+Analog renaming accepts either the generated dictionary or a string JSON path:
+
+```python
+mapping = generate_analog_channel_mapping()
+renamed = rename_channels("my_raw.fif", mapping)
+renamed_from_json = rename_channels("my_raw.fif", "my_mapping.json")
+```
+
+The FIF argument may also be an `mne.io.BaseRaw`, which is copied. Both examples
+return a loaded Raw without saving; supply `newpath="my_renamed_raw.fif"` to
+save, overwriting an existing destination. See the
+[channel API guide](docs/channels.md) for mapping output and
+trigger-splitting details.
+
+Direct HPI Python defaults differ from the CLI: `fit_hpi()` defaults to
+`optim="rigid"` (an alias for `rigid_gof`), `localization_grid="medium"`, and
+a 2-second activation window. `fit_hpi_amplitudes()` defaults to an 8-second
+window and `bad_channel_policy="none"`; it estimates amplitudes and does not
+accept a localization grid. To match the
+`coregister`/`check` CLI baseline, use
+`fit_hpi(..., optim="none", localization_grid="fine", activation_window_s=2)`;
+for amplitudes, explicitly set `activation_window_s=2, bad_channel_policy="auto"`.
+
 ## Dependencies
 
 | Group | Packages | Install extra |
@@ -511,3 +543,4 @@ is imported from its canonical module; it is not a top-level lazy export.
 | Core | `mne>=1.12`, `numpy>=1.26`, `scipy>=1.12`, `matplotlib>=3.8` | *(default)* |
 | Tools | `pandas>=2.2` | `[tools]` |
 | VTK visualiser | `pandas>=2.2`, `PyQt5>=5.15`, `vtk>=9.3` | `[vtk]` |
+| Documentation | `zensical` | `[docs]` |
