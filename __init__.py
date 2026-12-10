@@ -13,10 +13,10 @@ From ``io``:
     get_boolean, get_file, get_files, get_input, write_bw_marker_file,
     load_datafile, load_polhemus, load_hpifile, select_best_hpi_file
 
-From ``analog.mapping``:
+From ``channels.analog.mapping``:
     generate_analog_channel_mapping
 
-From ``analog.rename``:
+From ``channels.analog.rename``:
     rename_channels
 """
 
@@ -44,8 +44,8 @@ _LAZY = {
     'select_best_hpi_file':  ('.io', 'select_best_hpi_file'),
     'write_bw_marker_file':  ('.io', 'write_bw_marker_file'),
     # analog
-    'generate_analog_channel_mapping': ('.analog.mapping', 'generate_analog_channel_mapping'),
-    'rename_channels':                 ('.analog.rename',  'rename_channels'),
+    'generate_analog_channel_mapping': ('.channels.analog.mapping', 'generate_analog_channel_mapping'),
+    'rename_channels':                 ('.channels.analog.rename',  'rename_channels'),
     # hpi subpackage
     'hpi': ('.hpi', None),
 }

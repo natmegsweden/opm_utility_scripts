@@ -65,14 +65,14 @@ def default_output_name(input_file):
         new_name = p.stem + "_trig.fif"
     return str(p.with_name(new_name))
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description="Split a 32-bit trigger channel into four 8-bit trigger channels.")
 
     parser.add_argument("input_file", help="Input FIF file")
     parser.add_argument("-o","--output-file", help="Output FIF file (default: adds '_trig' before '_raw.fif')")
     parser.add_argument("-t","--trigger-channel", default="di1", help="Name of input trigger channel (default: di1)")
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     output_file = (args.output_file if args.output_file is not None else default_output_name(args.input_file))
 
@@ -90,5 +90,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
-    

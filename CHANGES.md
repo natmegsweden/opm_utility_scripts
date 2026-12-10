@@ -1,14 +1,42 @@
-# Changes: `minor-bug-fixes` compared with `main`
+# Changes
 
-Comparison: `opm_utility_scripts` branch `minor-bug-fixes` at `bc48d4f` against `main` at `5f7189f`. The branch changes five files, with 446 insertions and 203 deletions.
+## Channels package and grouped CLI restructure
 
-## Channel handling (`channels.py`)
+- Default activation window for HPI amplitude fit is now 8.0 (previous 2.0) seconds
+- Move channel helpers into `channels/core.py`, trigger splitting into
+  `channels/triggers.py`, and analog mapping/renaming plus the bundled JSON into
+  `channels/analog/`. Public `opm_utility_scripts.channels` helper imports and
+  existing top-level function exports remain supported.
+- Group HPI commands as `opmutil hpi {coregister,check,plot-hpi}` and channel
+  commands as `opmutil channel {split-triggers,analog-rename,analog-mapping}`.
+  `run_hpi.py` accepts the same grouped arguments; HPI module entry points remain
+  supported.
+- This is a clean break: old analog/trigger module paths are removed without
+  wrappers, and flat HPI commands fail with migration guidance, not aliases.
+  See the [migration table](docs/index.md#command-groups-and-migration) for replacements.
+- Mapping generation returns the mapping without writing when `--output` is
+  omitted. With `--output FILE`, it overwrites an existing selected
+  JSON output, and never writes to the bundled package resource.
+- Preserve processing defaults and FIF overwrite behavior: trigger splitting
+  overwrites its destination; analog renaming overwrites the input if
+  `--newfile` is omitted and overwrites an explicit destination too. HPI FIF
+  saving/overwriting remains controlled by `--save`/`--overwrite` (both off by
+  default). See [channel operations](docs/channels.md#quick-start).
+
+## Historical comparison: `minor-bug-fixes` compared with `main`
+
+The following describes those historical snapshots, not the current package
+layout or branch state. Comparison: `opm_utility_scripts` branch
+`minor-bug-fixes` at `bc48d4f` against `main` at `5f7189f`. The branch changed
+five files, with 446 insertions and 203 deletions.
+
+### Historical channel handling (`channels.py`, now `channels/core.py`)
 
 - Correct zero/invalid MEG-channel location detection. The prior sum-based test could classify nonzero coordinates that cancel each other as an origin location. The updated check tests each coordinate component and rejects non-finite locations.
 - Replace substring matching for HPI output channel indices with exact channel-name lookup. This handles overlapping names such as `hpiout1` and `hpiout11` correctly.
 - Deprecate the `tolerance` argument, which did not affect selection.
 
-## HPI fitting (`hpi/_core.py`)
+### Historical HPI fitting (`hpi/_core.py`)
 
 - Improve input-channel cleanup and noisy-channel handling, including using consistent sensor ordering in amplitude fitting and downstream geometry.
 - Change amplitude fitting from the previous six-second window to a centered two-second window around the activation midpoint.
@@ -17,13 +45,13 @@ Comparison: `opm_utility_scripts` branch `minor-bug-fixes` at `bc48d4f` against 
 - Validate optimizer success. If refinement fails, retain the initial rigid transform instead of accepting a potentially invalid result.
 - On successful refinement, recompute residual distances and fixed-position Polhemus GOFs for the refined transform.
 
-## Diagnostic and orchestration changes
+### Historical diagnostic and orchestration changes
 
 - `hpi/check.py`: use the configured GOF/residual thresholds in diagnostics and recommendations; use the OPM localizer for HPI-only checks.
 - `hpi/coregister.py`: determine each coil's displayed acceptance status from the fit's actual inclusion mask rather than a hardcoded `GOF > 0.9` comparison.
 - `io.py`: stop forwarding unsupported `n_jobs` to `fit_hpi`. Candidate recordings can still be processed in parallel; amplitude fitting within each candidate is sequential.
 
-## Interpreting residuals after refinement
+### Interpreting residuals after refinement in the historical comparison
 
 The initial rigid point fit assigns coils to Polhemus points and produces a geometric residual for each assignment. With rigid GOF optimization enabled, the transform is then refined to maximize dipole GOF at the digitised positions; that objective does not minimize geometric residuals. Consequently, a coil's residual can increase after optimization.
 
